@@ -710,7 +710,7 @@ class FakeEngine:
         )
 
 
-def make_client(text=XML, parser="qwen3_coder"):
+def load_server():
     stubs = {}
     for name in [
         "infinilm",
@@ -721,17 +721,58 @@ def make_client(text=XML, parser="qwen3_coder"):
         "infinilm.server",
     ]:
         stubs[name] = types.ModuleType(name)
-    stubs["infinilm.base_config"].BaseConfig = object
+    stubs["infinilm.moe_config"].MOE_EP_BACKEND_HELP = "test backend"
+    stubs["infinilm.base_config"] = load_module(
+        "base_config_under_test", SERVER.parent / "base_config.py", stubs
+    )
     stubs["infinilm.config"].KVTransferConfig = object
     stubs["infinilm.llm"].AsyncLLMEngine = object
     stubs["infinilm.llm"].FinishReason = FinishReason
     stubs["infinilm.llm"].SamplingParams = lambda **kw: kw
-    stubs["infinilm.moe_config"].configure_moe_ep_backend = lambda *a: None
+    stubs["infinilm.moe_config"].configure_moe_ep_backend = lambda *a: ("disabled", 1)
     stubs["infinilm.server.agent_protocol"] = protocol
     stubs["infinilm.server.tool_parsers"] = parsers
-    module = load_module(
+    return load_module(
         "inference_server_under_test", SERVER / "inference_server.py", stubs
     )
+
+
+@pytest.mark.parametrize(
+    "options, cache_type, rows",
+    [
+        ([], "static", 1),
+        (["--static-cache-capacity", "4"], "static", 4),
+        (["--enable-paged-attn"], "paged", 1),
+    ],
+)
+def test_server_cache_capacity(options, cache_type, rows):
+    module = load_server()
+    args = ["server", "--model", "fixture", "--device", "cpu", "--max-batch-size", "8"]
+    with (
+        patch.object(sys, "argv", args + options),
+        patch.object(module, "setup_logging"),
+        patch.object(module.uvicorn, "run") as run,
+        patch.object(module, "AsyncLLMEngine") as engine,
+    ):
+        module.main()
+        with TestClient(run.call_args.args[0]):
+            kwargs = engine.call_args.kwargs
+            assert kwargs["cache_type"] == cache_type
+            assert kwargs["static_cache_capacity"] == rows
+            assert kwargs["max_batch_size"] == 8
+
+
+@pytest.mark.parametrize("options", [["0"], ["-1"], ["2", "--enable-paged-attn"]])
+def test_invalid_static_cache_capacity(options):
+    module = load_server()
+    args = ["server", "--model", "fixture", "--static-cache-capacity", *options]
+    with patch.object(sys, "argv", args), pytest.raises(SystemExit) as exc:
+        module.BaseConfig()
+    assert exc.value.code == 2
+
+
+def make_client(text=XML, parser="qwen3_coder"):
+    module = load_server()
     server = module.InferenceServer("/models/Qwen3.8-27B", tool_call_parser=parser)
     server.engine = FakeEngine(text)
     app = FastAPI()

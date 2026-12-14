@@ -110,6 +110,8 @@ LM 不隐式构建依赖栈，也不安装 Core 的独立 Python runtime。
       python python/infinilm/server/inference_server.py --device [cpu | nvidia | qy | metax | moore | iluvatar | ali | cambricon | hygon] --model=<path/to/model-dir> --max-new-tokens=MAX_TOKENS --max-batch-size=MAX_BATCH --tp=NDEV --temperature=TEMP --top-p=TOP_P --top-k=TOP_K --host=HOST --port=PORT
       ```
     
+    - 默认的静态 KV 缓存只分配一行。在支持多行静态 KV 的后端上，添加 `--static-cache-capacity 4` 可让最多 4 个请求一起解码。各请求仍分别执行预填充，每行按 `--max-cache-len` 预留空间。使用流水线并行时，各阶段应设置相同的行数。启用 `--enable-paged-attn` 时，使用 `--max-batch-size` 控制批大小。
+
     - 单卡示例：
       ```bash
       CUDA_VISIBLE_DEVICES=0 python python/infinilm/server/inference_server.py --device nvidia --model=/models/9G7B_MHA/ --max-new-tokens=100 --max-batch-size=32 --tp=1 --temperature=1.0 --top-p=0.8 --top-k=1

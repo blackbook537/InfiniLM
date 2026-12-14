@@ -152,6 +152,7 @@ class InferenceServer:
         tool_call_parser: str = "none",
         chunked_prefill_size: int = 0,
         enable_mixed_batching: bool = False,
+        static_cache_capacity: int = 1,
     ):
         """Initialize inference server.
 
@@ -168,6 +169,7 @@ class InferenceServer:
             num_blocks: Number of KV cache blocks (only for paged cache).
             block_size: Size of each KV cache block (only for paged cache).
             max_cache_len: Maximum sequence length (only for static cache).
+            static_cache_capacity: Number of static KV rows for batched decode.
             temperature: Default sampling temperature.
             top_p: Default top-p sampling parameter.
             top_k: Default top-k sampling parameter.
@@ -199,6 +201,7 @@ class InferenceServer:
         self.num_blocks = num_blocks
         self.block_size = block_size
         self.max_cache_len = max_cache_len
+        self.static_cache_capacity = static_cache_capacity
         self.temperature = temperature
         self.top_p = top_p
         self.top_k = top_k
@@ -253,6 +256,7 @@ class InferenceServer:
                 num_blocks=self.num_blocks,
                 block_size=self.block_size,
                 max_cache_len=self.max_cache_len,
+                static_cache_capacity=self.static_cache_capacity,
                 temperature=self.temperature,
                 top_p=self.top_p,
                 top_k=self.top_k,
@@ -942,6 +946,7 @@ def main():
         num_blocks=cfg.num_blocks,
         block_size=cfg.block_size,
         max_cache_len=cfg.max_cache_len,
+        static_cache_capacity=cfg.static_cache_capacity,
         temperature=cfg.temperature,
         top_p=cfg.top_p,
         top_k=cfg.top_k,

@@ -29,6 +29,7 @@ def run_worker(cfg: BaseConfig) -> None:
         num_blocks=cfg.num_blocks,
         block_size=cfg.block_size,
         max_cache_len=cfg.max_cache_len,
+        static_cache_capacity=cfg.static_cache_capacity,
         temperature=cfg.temperature,
         top_p=cfg.top_p,
         top_k=cfg.top_k,

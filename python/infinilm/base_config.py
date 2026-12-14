@@ -82,6 +82,13 @@ class BaseConfig:
         self.enable_mixed_batching = self.args.enable_mixed_batching
         self.block_size = self.args.block_size
         self.max_cache_len = self.args.max_cache_len
+        self.static_cache_capacity = self.args.static_cache_capacity
+        if self.static_cache_capacity < 1:
+            self.parser.error("`--static-cache-capacity` must be positive.")
+        if self.enable_paged_attn and self.static_cache_capacity != 1:
+            self.parser.error(
+                "Multiple static KV rows are incompatible with `--enable-paged-attn`."
+            )
         self.kv_cache_dtype = self.args.kv_cache_dtype
         self.skip_load = self.args.skip_load
         self.weight_load_mode = self.args.weight_load_mode
@@ -270,6 +277,12 @@ class BaseConfig:
             "--max-cache-len", type=int, default=4096, help="maximum cache length"
         )
         self.parser.add_argument(
+            "--static-cache-capacity",
+            type=int,
+            default=1,
+            help="static KV rows for server decode batching, each reserving --max-cache-len tokens",
+        )
+        self.parser.add_argument(
             "--kv-cache-dtype",
             type=str,
             default=None,
@@ -294,7 +307,7 @@ class BaseConfig:
             "--max-batch-size",
             type=int,
             default=8,
-            help="maximum batch size for server",
+            help="maximum server batch size with paged attention",
         )
         self.parser.add_argument(
             "--input-len", type=parse_list, default=10, help="input sequence length"
